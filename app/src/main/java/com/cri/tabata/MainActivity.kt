@@ -40,6 +40,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -304,16 +307,16 @@ fun EditScreen(initial: Workout, isNew: Boolean, onSave: (Workout) -> Unit, onDe
             )
             SectionLabel("Intervalli")
             Column(Modifier.glass()) {
-                Stepper("Preparazione", w.prepare, Amber, 0..600, 5, true) { w = w.copy(prepare = it) }
-                Stepper("Lavoro", w.work, Coral, 5..3600, 5, true) { w = w.copy(work = it) }
-                Stepper("Riposo", w.rest, Mint, 0..3600, 5, true) { w = w.copy(rest = it) }
+                Stepper("Preparazione", w.prepare, Amber, 0..600, 1, true) { w = w.copy(prepare = it) }
+                Stepper("Lavoro", w.work, Coral, 5..3600, 1, true) { w = w.copy(work = it) }
+                Stepper("Riposo", w.rest, Mint, 0..3600, 1, true) { w = w.copy(rest = it) }
                 Stepper("Cicli", w.cycles, Color.White, 1..99, 1, false) { w = w.copy(cycles = it) }
             }
             SectionLabel("Serie")
             Column(Modifier.glass()) {
                 Stepper("Serie", w.sets, Color.White, 1..20, 1, false) { w = w.copy(sets = it) }
-                Stepper("Recupero tra serie", w.setRest, Sky, 0..3600, 5, true) { w = w.copy(setRest = it) }
-                Stepper("Defaticamento", w.cooldown, Ice, 0..3600, 5, true) { w = w.copy(cooldown = it) }
+                Stepper("Recupero tra serie", w.setRest, Sky, 0..3600, 1, true) { w = w.copy(setRest = it) }
+                Stepper("Defaticamento", w.cooldown, Ice, 0..3600, 1, true) { w = w.copy(cooldown = it) }
             }
             Text(
                 "Durata totale ${fmt(w.totalSeconds())}", Modifier.fillMaxWidth().padding(top = 20.dp),
@@ -338,9 +341,18 @@ fun Stepper(label: String, value: Int, dot: Color, range: IntRange, step: Int, t
         Spacer(Modifier.width(12.dp))
         Text(label, Modifier.weight(1f), fontSize = 16.sp)
         RoundButton("Diminuisci $label", { onChange((value - step).coerceIn(range)) }, 44.dp) { Text("−", fontSize = 22.sp) }
-        Text(
-            if (time) fmt(value) else "$value", Modifier.widthIn(min = 64.dp),
-            textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, style = Tnum,
+        var text by remember { mutableStateOf("") }
+        var focused by remember { mutableStateOf(false) }
+        // typed digits are kept as-is while editing; only the clamped number is committed
+        BasicTextField(
+            if (focused) text else if (time) fmt(value) else "$value",
+            { text = it.filter(Char::isDigit).take(4); text.toIntOrNull()?.let { n -> onChange(n.coerceIn(range)) } },
+            Modifier.widthIn(min = 64.dp).width(72.dp).onFocusChanged { focused = it.isFocused; if (it.isFocused) text = value.toString() }
+                .semantics { contentDescription = if (time) "$label in secondi" else label },
+            textStyle = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
+            cursorBrush = SolidColor(dot),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         RoundButton("Aumenta $label", { onChange((value + step).coerceIn(range)) }, 44.dp) { Text("+", fontSize = 22.sp) }
     }
